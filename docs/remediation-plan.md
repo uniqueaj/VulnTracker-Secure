@@ -8,7 +8,7 @@ I used the uploaded GitHub Actions reports as a baseline, then made targeted cha
 |---|---|---|
 | PyJWT | Upgraded PyJWT from 2.10.1 to 2.15.1 in development and production dependency manifests. | Run pip-audit and JWT authentication regression tests. |
 | Starlette / FastAPI | Upgraded FastAPI to 0.168.3 and pinned Starlette 1.6.0, above the baseline's reported fixed version. | Confirm resolver compatibility, run `pip check`, and run the complete API test suite. |
-| pytest | Upgraded pytest from 8.3.5 to 9.0.3. | Run the test suite in GitHub's Python 3.11 environment. |
+| pytest / pytest-asyncio | Upgraded pytest from 8.3.5 to 9.0.3 and pytest-asyncio from 0.26.0 to 1.5.0. Version 0.26.0 declares `pytest<9`, which conflicted with pytest 9.0.3; 1.5.0 requires `pytest>=8.4`. | Run the test suite in GitHub's Python 3.11 environment. |
 | Container OS | Switched to an official Python 3.11 slim Trixie image pinned by registry digest; added OS security upgrades during build. | Rebuild with `--pull` and inspect the new Trivy report. |
 | Container Python utilities | Updated wheel to 0.46.3 and jaraco.context to 6.1.2 in the image build. | Verify installed versions and rescan the final image. |
 | Helm namespace | Added explicit `vulntracker` namespace metadata to namespaced resources. | Run Helm lint/template and Checkov against rendered Kubernetes YAML. |

@@ -243,3 +243,7 @@ helm upgrade --install vulntracker helm \
 The chart mounts External Secrets Operator-managed Kubernetes secrets as read-only files at `/run/secrets`. The API reads `SECRET_KEY_FILE` and `NOTIFY_SERVICE_KEY_FILE`. Configure the ClusterSecretStore and remote secret properties before deployment.
 
 **Important:** Docker, Helm, and post-remediation scanners were not executed during file generation. Do not treat the baseline report as proof that the patched build passes. Review the fresh GitHub Actions artifact after pushing.
+
+### Dependency resolver correction
+
+`pytest-asyncio==0.26.0` declares `pytest<9`, so it cannot be installed alongside `pytest==9.0.3`. The patched development requirements now use `pytest-asyncio==1.5.0`, whose declared requirement is `pytest>=8.4`. FastAPI 0.168.3 also requires Python 3.11 or newer; the CI and container runtimes are configured for Python 3.11.

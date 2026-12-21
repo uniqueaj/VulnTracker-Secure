@@ -10,8 +10,8 @@
 - PyJWT upgraded to 2.15.1.
 - FastAPI upgraded to 0.168.3 and Starlette pinned to 1.6.0 (FastAPI 0.168.3 requires Starlette >=1.6.0).
 - pytest upgraded to 9.0.3 and pytest-asyncio upgraded to 1.5.0. The previous 0.26.0 pin required pytest<9 and conflicted with pytest 9.0.3.
-- Docker base changed to an official Python 3.11 slim Trixie image pinned by digest; apt security upgrades run during build.
-- wheel and jaraco.context updated to 0.46.3 and 6.1.2 in the image build.
+- Docker base changed to an official Python 3.11 slim Bookworm image; apt security upgrades run during build.
+- setuptools, wheel, and jaraco.context updated to 84.2.1, 0.48.0, and 6.1.2 in the image build.
 - Helm resources use explicit `vulntracker` namespace.
 - Helm deployment requires an immutable image digest and uses `imagePullPolicy: Always`.
 - Kubernetes secrets are mounted as read-only files; app config supports `SECRET_KEY_FILE` and `NOTIFY_SERVICE_KEY_FILE`.

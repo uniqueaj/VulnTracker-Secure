@@ -1,0 +1,64 @@
+replicaCount: 1
+
+image:
+  repository: ghcr.io/replace-me/vulntracker-api
+  tag: "1.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8000
+
+ingress:
+  enabled: true
+  className: nginx
+  host: vulntracker.example.com
+  tlsSecretName: vulntracker-api-tls
+  annotations:
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    nginx.ingress.kubernetes.io/proxy-body-size: "1m"
+
+externalSecrets:
+  enabled: true
+  refreshInterval: 1h
+  clusterSecretStore: aws-secretsmanager
+  remoteSecretKey: prod/vulntracker/api
+  kubernetesSecretName: vulntracker-api-secrets
+
+app:
+  shareBaseUrl: https://vulntracker.example.com
+  corsAllowedOrigins: https://vulntracker.example.com
+  databaseUrl: sqlite:////data/vulntracker.db
+  notifyServiceUrl: http://vulntracker-notify.default.svc.cluster.local:3001
+
+persistence:
+  enabled: true
+  size: 1Gi
+  storageClassName: ""
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile:
+    type: RuntimeDefault
+
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
+
+networkPolicy:
+  enabled: true
+  ingressNamespace: ingress-nginx
+  notifyNamespace: default

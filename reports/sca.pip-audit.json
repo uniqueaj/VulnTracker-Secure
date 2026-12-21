@@ -1,0 +1,5 @@
+{
+  "execution_status": "NOT_RUN",
+  "tool": "pip-audit",
+  "reason": "Scanner was unavailable in the authoring environment; run scripts/run-security-scans.sh. This is not scanner output."
+}

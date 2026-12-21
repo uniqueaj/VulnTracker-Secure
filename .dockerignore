@@ -1,0 +1,15 @@
+**/__pycache__
+**/.pytest_cache
+**/node_modules
+**/*.pyc
+**/*.db
+.git
+.venv
+venv
+.env
+.env.*
+reports
+tests
+docs
+helm
+scripts

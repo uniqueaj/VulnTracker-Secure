@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Official Python 3.11.18 slim Trixie image pinned by registry digest.
-FROM python:3.11.18-slim-trixie@sha256:aa5ab83cf9518ddccd2f1c3d793c87867c7e1981d6166ada95efdda67eef52f6
+FROM python:3.11.18-slim-trixie@sha256:d53230baf257e695b3d3096b8bfe47bb24ebde171eb74b9d3c5164cf017849cf
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \

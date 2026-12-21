@@ -1,7 +1,6 @@
 # syntax=docker/dockerfile:1
-# Official Python 3.11 slim Bookworm image.
-# Bookworm receives security fixes for the OS packages found by container scans.
-FROM python:3.11-slim-bookworm
+# Official Python 3.11.18 slim Trixie image pinned by registry digest.
+FROM python:3.11.18-slim-trixie@sha256:aa5ab83cf9518ddccd2f1c3d793c87867c7e1981d6166ada95efdda67eef52f6
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
@@ -21,7 +20,7 @@ RUN groupadd --system --gid 10001 appuser \
     && chown -R appuser:appuser /data /srv/vulntracker
 
 COPY requirements-prod.txt ./requirements-prod.txt
-RUN python -m pip install --no-cache-dir --upgrade setuptools==84.2.1 wheel==0.48.0 jaraco.context==6.1.2 \
+RUN python -m pip install --no-cache-dir --upgrade wheel==0.46.3 jaraco.context==6.1.2 \
     && python -m pip install --no-cache-dir -r requirements-prod.txt
 
 COPY --chown=appuser:appuser app/ ./app/

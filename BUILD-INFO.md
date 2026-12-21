@@ -1,35 +1,30 @@
-# Build and Verification Record
+# Patched Build Information
 
-## Source
+## Source and baseline evidence
+- Source: the existing VulnTracker project that generated the uploaded scanner reports.
+- Baseline reports: user-provided `vulntracker-security-reports.zip`, GitHub Actions run `50740955438`, artifact `17411739523`.
+- Raw baseline JSON files are retained under `reports/`; they are not post-remediation results.
+- `.git` metadata and local runtime/test artifacts are excluded so the project can be copied into the user's Git repository.
 
-- Input archive: user-provided `asa-assignment.zip`
-- Extracted project root: `asa-assignment/`
-- `.git/` metadata was intentionally excluded from the deliverable so the user can initialise and push to a fresh repository.
-- Existing `notify/package-lock.json` was preserved and its matching `package.json` dependency versions were not changed.
+## Remediation changes
+- PyJWT upgraded to 2.15.1.
+- FastAPI upgraded to 0.168.3 and Starlette pinned to 1.6.0 (FastAPI 0.168.3 requires Starlette >=1.6.0).
+- pytest upgraded to 9.0.3.
+- Docker base changed to an official Python 3.11 slim Trixie image pinned by digest; apt security upgrades run during build.
+- wheel and jaraco.context updated to 0.46.3 and 6.1.2 in the image build.
+- Helm resources use explicit `vulntracker` namespace.
+- Helm deployment requires an immutable image digest and uses `imagePullPolicy: Always`.
+- Kubernetes secrets are mounted as read-only files; app config supports `SECRET_KEY_FILE` and `NOTIFY_SERVICE_KEY_FILE`.
+- CI uses `aquasecurity/setup-trivy@v0.3.1`.
+- Checkov scans rendered Kubernetes YAML.
+- Added regression tests for secret-file configuration.
 
-## Changes
+## Verification status
+- Python API tests: 19 passed in the available runner environment. The upgraded dependency pins were not installed in this environment, so the new pins still require CI verification.
+- Python syntax compilation: passed.
+- Node.js source/test syntax checks (`node --check`): passed; Node unit tests were not executed.
+- Shell syntax (`bash -n scripts/run-security-scans.sh`): passed.
+- Docker build, Helm lint/template, and post-remediation scanner runs were not executed here. A fresh GitHub Actions run is required to verify compatibility and actual remaining vulnerability counts. No clean scan or deployment success is claimed.
 
-- Added shared report link endpoints, database model, token hashing, 24-hour expiry, optional Argon2id password protection, and failed-password lockout.
-- Fixed SQL injection, scan ownership checks, JWT algorithm allowlist, hard-coded secrets, credential logging, exception disclosure, and permissive CORS.
-- Added authentication and destination allowlisting to the notification service.
-- Added Dockerfile, Helm chart, CI workflows, scan runner, findings, remediation plan, and executive summary.
-
-## Verification performed in this environment
-
-| Check | Result |
-|---|---|
-| Python syntax compilation | Passed |
-| Python API tests | 17 passed |
-| Node source syntax (`node --check`) | Passed |
-| Helm values/workflow YAML parse | Passed |
-| Shell syntax for scan script (`bash -n`) | Passed |
-| Docker image build | Not run — Docker CLI/daemon unavailable |
-| Node unit tests | Not run — npm dependencies were not installed; registry access unavailable |
-| Helm lint/template | Not run — Helm CLI unavailable |
-| Semgrep / pip-audit / Trivy / Checkov | Not run — scanner tools unavailable |
-
-Python tests were executed against the available Python 3.13 runtime with pytest plugin autoload disabled. The assignment CI is configured to use Python 3.11 and Node 20; that exact CI environment has not been executed here.
-
-## Evidence integrity
-
-The JSON files under `reports/` are `NOT_RUN` markers that explicitly state why scanner output is absent. They are not raw scanner reports, and they do not indicate a clean scan. The CI workflow and `scripts/run-security-scans.sh` are configured to generate and upload actual reports. Replace the markers with raw tool output before final submission.
+## CI-only image digest
+`helm/ci-values.yaml` contains a deterministic render-only digest fixture so Helm can render and Checkov can inspect generated Kubernetes resources. It is not a real image digest and must never be used to deploy. Production installation requires the digest emitted by the image registry.

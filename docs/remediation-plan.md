@@ -1,42 +1,41 @@
 # Remediation Plan and Residual Risk
 
-I prioritised issues that could expose one customer's vulnerability data to another customer or compromise the API's authentication boundary. The following controls are implemented in this repository; the remaining items require environment, infrastructure, or operational work.
+I used the uploaded GitHub Actions reports as a baseline, then made targeted changes in the same project that generated those reports. The baseline JSON files remain in `reports/` as historical evidence. They are not evidence that the patched project passes; a new CI run is required.
 
-## Implemented remediations
+## Changes made against baseline findings
 
-| Finding | Change I made | Verification added |
+| Area | Change I made | Verification still required |
 |---|---|---|
-| SQL injection and cross-tenant search | Replaced interpolated SQL with SQLAlchemy filters and applied `owner_id` to the search query. | Search injection and tenant-isolation tests. |
-| Insecure direct object reference | Added owner predicate to scan detail lookup. Existing update/delete routes retain owner predicates. | Cross-user read/update/delete tests. |
-| Hard-coded secrets | Removed embedded keys/passwords; configuration now reads required secret values from environment. | Import-time secret validation; Helm ExternalSecret template. |
-| JWT algorithm confusion | JWT decoder now accepts only HS256. | Auth tests and token verification path review. |
-| Password exposure in logs | Removed submitted password from all login log statements. | Regression assertion that response does not echo a password; manual log-path review. |
-| Error disclosure | Generic 500 response; exception detail remains server-side. | Global handler review. |
-| Permissive CORS | Replaced origin reflection with configured origin allowlist. | Middleware configuration review. |
-| Share-link security | Random token, digest-at-rest, fixed 24-hour expiry, Argon2id password hash, attempt lockout, owner check, and public response minimisation. | Share access, password, expiry, and ownership tests. |
-| Notification service control plane | Added admin/service authentication, timing-safe key comparison, event validation, bounded JSON bodies, and generic errors. | Node tests for missing auth, destination allowlist, and event validation. |
-| Webhook SSRF exposure | HTTPS-only destination URLs, exact hostname allowlist, rejection of IP literals and localhost, no redirects. | Node destination validation tests. |
+| PyJWT | Upgraded PyJWT from 2.10.1 to 2.15.1 in development and production dependency manifests. | Run pip-audit and JWT authentication regression tests. |
+| Starlette / FastAPI | Upgraded FastAPI to 0.168.3 and pinned Starlette 1.6.0, above the baseline's reported fixed version. | Confirm resolver compatibility, run `pip check`, and run the complete API test suite. |
+| pytest | Upgraded pytest from 8.3.5 to 9.0.3. | Run the test suite in GitHub's Python 3.11 environment. |
+| Container OS | Switched to an official Python 3.11 slim Trixie image pinned by registry digest; added OS security upgrades during build. | Rebuild with `--pull` and inspect the new Trivy report. |
+| Container Python utilities | Updated wheel to 0.46.3 and jaraco.context to 6.1.2 in the image build. | Verify installed versions and rescan the final image. |
+| Helm namespace | Added explicit `vulntracker` namespace metadata to namespaced resources. | Run Helm lint/template and Checkov against rendered Kubernetes YAML. |
+| Helm image identity | Chart now requires an immutable image digest; tags are not used for deployment identity. | Replace the CI-only digest fixture with the actual registry digest when deploying. |
+| Helm pull policy | Set image pull policy to `Always`. | Confirm rendered deployment policy. |
+| Secret delivery | Mounted ExternalSecret-backed Kubernetes Secret as a read-only volume; application reads `SECRET_KEY_FILE` and `NOTIFY_SERVICE_KEY_FILE`. | Test secret volume permissions and application startup in a cluster. |
 
-## Residual risks and follow-up work
+## Residual risks
 
-| Priority | Residual risk | Why I did not claim it fully remediated | Effort estimate | Compensating controls / next action |
-|---|---|---|---|---|
-| High | DNS rebinding and outbound network reachability from the notification service | Hostname allowlisting does not pin resolved addresses across the complete connection lifecycle. DNS can change after validation. | 1–2 days | Enforce Kubernetes egress policy or an egress proxy that blocks RFC1918, loopback, link-local, and cloud metadata ranges. Resolve and validate destinations at connection time with DNS pinning. |
-| High | No general rate limiting for login, registration, and share-link creation | The new share endpoint has per-link failed-password lockout, but the application has no shared rate-limit store or ingress rate policy. | 1 day | Add gateway rate limits, account/IP throttling, and monitoring for repeated authentication failures. |
-| High | Share password and bearer token appear in URL paths/query strings | The assignment requires `/share/{token}` and a `password` query parameter. URL values can be retained in browser history and reverse-proxy/access logs. I added `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, but those do not remove values from access logs. | 0.5–1 day | Keep Uvicorn access logging disabled in production (as in the container command) and redact `/share/*` paths and query strings in ingress/proxy access logs. In a future API version, use a POST body or dedicated header for password verification and consider an exchange flow that removes the bearer token from the browser URL. |
-| Medium | Notification webhook registry is in memory | The starter service stores registrations in a process-local Map. Authentication does not make this data durable. | 1–2 days | Move registrations to a database, add migrations, and test restart/recovery. |
-| Medium | SQLite is used for the prototype | SQLite is not the preferred multi-replica production database; concurrent writes and operational backup/restore are limited. | 1–3 days | Move to managed PostgreSQL, enforce TLS, configure backups, and test restore procedures. |
-| Medium | Container and Helm validation not run locally | Docker, Trivy, Checkov, and Helm were not available in the authoring environment. | 0.5 day | Run the CI workflow; review raw artifacts; run `docker build`, `helm lint`, and `helm template` before release. |
-| Medium | Dependency scan results pending | The Python dependency scan has not run. The original Node dependency manifest and lockfile were preserved; their current advisories must also be reviewed before production. | 0.5 day | Run the supplied scan script and upgrade vulnerable packages based on current advisories. |
-| Medium | TLS and secret-store setup depend on the target cluster | The Helm chart references an existing External Secrets Operator ClusterSecretStore and TLS secret; it does not provision AWS IAM or certificates. | 1–2 days | Configure workload identity/IAM least privilege, validate secret rotation, and provision TLS with the cluster's certificate manager. |
+| Priority | Residual risk | Why it remains | Effort / compensating control |
+|---|---|---|---|
+| High | Trivy may still identify new OS vulnerabilities after base-image and package updates. | Scanner databases and distro advisories change; a code change cannot guarantee a clean future scan. | Rebuild on every release, keep base digest current, patch promptly, and review fixed/unfixed status. |
+| High | Actual deployment digest is environment-specific. | This repository does not yet publish its own image to GHCR/ECR. `helm/ci-values.yaml` contains a render-only digest fixture and must never be used for deployment. | Build and push the image, capture its immutable registry digest, and pass `--set image.digest=sha256:...` to Helm. |
+| High | Webhook DNS rebinding and internal egress remain possible if cluster network controls are weak. | Hostname allowlisting is not a complete network-layer SSRF defence. | Enforce egress restrictions or an egress proxy that blocks loopback, private, link-local, and cloud metadata ranges; pin DNS resolution during connection. |
+| High | Login and registration have no shared rate-limit store. | Per-share-link password lockout does not protect all authentication endpoints. | Add gateway/IP/account rate limits and alerting. |
+| High | Share token and password are carried in URL path/query. | The assignment requires `/share/{token}` and a password query parameter. URL values can enter browser history or proxy logs. | Disable access logging for share paths and redact query strings at ingress; consider a POST/header exchange flow in a future API revision. |
+| Medium | Webhook registry is in memory. | Registrations are lost when the notification process restarts. | Persist registrations in a database with migrations and recovery tests. |
+| Medium | SQLite is used for the prototype. | It is not the preferred database for a horizontally scaled production API. | Move to managed PostgreSQL with TLS, backups, restore tests, and connection limits. |
+| Medium | Kubernetes secret volume permissions and secret-store integration are cluster-specific. | External Secrets Operator, ClusterSecretStore, workload identity, and IAM are not provisioned by this repository. | Validate least-privilege identity, secret rotation, `fsGroup` access, and failure behavior in staging. |
 
 ## Release gates
 
-I would not approve a production release until:
-
-1. All four required scan categories have run and the reports have been reviewed.
-2. Python and Node test suites pass in CI.
-3. Docker build and Trivy image scan pass at the required severity threshold.
-4. `helm lint` and `helm template` pass, and Checkov findings are triaged.
-5. A cluster test confirms TLS, secret retrieval, NetworkPolicy behavior, persistent storage, health probes, and notification connectivity.
-6. Login throttling, central audit logging, backups, and restore testing are in place.
+I would not approve production deployment until:
+1. `pip check` and all Python tests pass with the upgraded dependencies.
+2. Node tests pass.
+3. Docker builds from the pinned base image.
+4. A fresh Trivy report is reviewed and no unresolved HIGH/CRITICAL finding is silently ignored.
+5. A fresh Checkov report is reviewed; any skip must be documented with a specific reason.
+6. Helm lint/template passes with a real deployment digest and target namespace.
+7. A staging deployment proves secret-file access, TLS, NetworkPolicy, persistence, probes, and notification connectivity.

@@ -252,3 +252,22 @@ def test_login_does_not_reflect_password_in_error():
     assert response.status_code == 401
     assert "NeverLogThisSecret123!" not in response.text
 
+
+
+def test_config_reads_secret_from_file(monkeypatch, tmp_path):
+    from config import _read_secret
+
+    secret_file = tmp_path / "service-secret"
+    secret_file.write_text("mounted-secret-value\n", encoding="utf-8")
+    monkeypatch.setenv("SERVICE_KEY", "environment-secret")
+    monkeypatch.setenv("SERVICE_KEY_FILE", str(secret_file))
+    assert _read_secret("SERVICE_KEY") == "mounted-secret-value"
+
+
+def test_config_secret_file_missing_fails_closed(monkeypatch, tmp_path):
+    from config import _read_secret
+
+    monkeypatch.delenv("SERVICE_KEY", raising=False)
+    monkeypatch.setenv("SERVICE_KEY_FILE", str(tmp_path / "missing-secret"))
+    with pytest.raises(RuntimeError, match="SERVICE_KEY_FILE could not be read"):
+        _read_secret("SERVICE_KEY")

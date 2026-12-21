@@ -37,12 +37,17 @@ if ! command -v docker >/dev/null 2>&1; then
   echo "Docker is required for the container scan" >&2
   exit 2
 fi
+if ! command -v helm >/dev/null 2>&1; then
+  echo "Helm is required to render the IaC chart" >&2
+  exit 2
+fi
 
 run_scan "SAST: Semgrep" semgrep scan --config p/python --config p/owasp-top-ten --severity ERROR --error --json --output reports/sast.semgrep.json app notify/src
 run_scan "Python dependency scan: pip-audit" pip-audit -r requirements.txt --format json --output reports/sca.pip-audit.json
 run_scan "Build image for Trivy" docker build --pull -t vulntracker-api:assignment .
 run_scan "Container scan: Trivy" trivy image --severity CRITICAL,HIGH --exit-code 1 --format json --output reports/container.trivy.json vulntracker-api:assignment
-run_scan "IaC scan: Checkov" bash -c 'checkov -d helm --framework helm -o json > reports/iac.checkov.json'
+run_scan "Render Helm chart for policy scan" bash -c 'helm template vulntracker helm --namespace vulntracker --values helm/ci-values.yaml > reports/helm-rendered.yaml'
+run_scan "IaC scan: Checkov" bash -c 'checkov -f reports/helm-rendered.yaml --framework kubernetes -o json > reports/iac.checkov.json'
 
 echo "Reports written under reports/."
 exit "$failed"

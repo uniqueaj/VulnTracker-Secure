@@ -2,6 +2,7 @@
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
+  namespace: {{ .Values.namespace | quote }}
   name: {{ include "vulntracker.fullname" . }}-restrict
   labels:
     {{- include "vulntracker.labels" . | nindent 4 }}

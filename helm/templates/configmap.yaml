@@ -1,6 +1,7 @@
 apiVersion: v1
 kind: ConfigMap
 metadata:
+  namespace: {{ .Values.namespace | quote }}
   name: {{ include "vulntracker.fullname" . }}-config
   labels:
     {{- include "vulntracker.labels" . | nindent 4 }}

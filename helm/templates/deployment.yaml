@@ -1,6 +1,7 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
+  namespace: {{ .Values.namespace | quote }}
   name: {{ include "vulntracker.fullname" . }}
   labels:
     {{- include "vulntracker.labels" . | nindent 4 }}
@@ -23,7 +24,7 @@ spec:
         {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: api
-          image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
+          image: "{{ .Values.image.repository }}@{{ required "image.digest must be set to a registry sha256 digest" .Values.image.digest }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           ports:
             - name: http
@@ -33,16 +34,10 @@ spec:
             - configMapRef:
                 name: {{ include "vulntracker.fullname" . }}-config
           env:
-            - name: SECRET_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalSecrets.kubernetesSecretName }}
-                  key: SECRET_KEY
-            - name: NOTIFY_SERVICE_KEY
-              valueFrom:
-                secretKeyRef:
-                  name: {{ .Values.externalSecrets.kubernetesSecretName }}
-                  key: NOTIFY_SERVICE_KEY
+            - name: SECRET_KEY_FILE
+              value: /run/secrets/SECRET_KEY
+            - name: NOTIFY_SERVICE_KEY_FILE
+              value: /run/secrets/NOTIFY_SERVICE_KEY
           readinessProbe:
             httpGet:
               path: /health
@@ -62,6 +57,9 @@ spec:
               mountPath: /data
             - name: tmp
               mountPath: /tmp
+            - name: app-secrets
+              mountPath: /run/secrets
+              readOnly: true
       volumes:
         - name: data
           {{- if .Values.persistence.enabled }}
@@ -72,3 +70,7 @@ spec:
           {{- end }}
         - name: tmp
           emptyDir: {}
+        - name: app-secrets
+          secret:
+            secretName: {{ .Values.externalSecrets.kubernetesSecretName }}
+            defaultMode: 0440

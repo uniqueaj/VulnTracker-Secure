@@ -205,3 +205,41 @@ The chart uses an existing External Secrets Operator `ClusterSecretStore`; it do
 ## First-person implementation notes
 
 I reviewed the original code, fixed the issues described in the findings report, added regression tests for the fixes, and added deployment/scanning automation. I have not represented unexecuted scans, a Docker build, or a Kubernetes deployment as successful. Those steps remain explicit verification gates.
+
+
+## Baseline scan remediation update
+
+I reviewed the raw GitHub Actions reports from workflow run `50740955438` (artifact `17411739523`). Those reports are preserved in `reports/` as **pre-remediation baseline evidence**. The baseline included Python dependency advisories, Debian 12 container vulnerabilities, and seven Checkov failures. See `docs/findings.md` for the interpreted findings.
+
+I then updated the dependencies and container/Helm configuration in this project. These changes are not considered verified until a fresh CI run generates new reports.
+
+### Rebuild and verify after remediation
+
+```bash
+python -m pip install -r requirements.txt
+python -m pip check
+pytest tests/ -v
+
+cd notify
+npm ci
+npm test
+cd ..
+
+docker build --pull -t vulntracker-api:assignment .
+helm lint helm --values helm/ci-values.yaml
+helm template vulntracker helm --namespace vulntracker --values helm/ci-values.yaml
+./scripts/run-security-scans.sh
+```
+
+The Helm CI values are only a rendering fixture for Checkov. Do not deploy with that file. For a real release, build and push the API image to your registry, obtain its immutable digest, and install with:
+
+```bash
+helm upgrade --install vulntracker helm \
+  --namespace vulntracker --create-namespace \
+  --set image.repository=ghcr.io/YOUR_ORG/vulntracker-api \
+  --set image.digest=sha256:YOUR_REAL_REGISTRY_DIGEST
+```
+
+The chart mounts External Secrets Operator-managed Kubernetes secrets as read-only files at `/run/secrets`. The API reads `SECRET_KEY_FILE` and `NOTIFY_SERVICE_KEY_FILE`. Configure the ClusterSecretStore and remote secret properties before deployment.
+
+**Important:** Docker, Helm, and post-remediation scanners were not executed during file generation. Do not treat the baseline report as proof that the patched build passes. Review the fresh GitHub Actions artifact after pushing.

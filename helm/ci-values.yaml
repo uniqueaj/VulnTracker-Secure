@@ -1,0 +1,4 @@
+# CI fixture only. This is not a deployable image digest.
+# Production releases must set image.digest to the real registry digest.
+image:
+  digest: "sha256:a321638cea28073c2ceb6c1954f07dac53234f0ea232e89d2c2c8eff2a41725d"

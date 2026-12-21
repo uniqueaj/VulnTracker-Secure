@@ -1,9 +1,10 @@
 replicaCount: 1
+namespace: vulntracker
 
 image:
   repository: ghcr.io/replace-me/vulntracker-api
-  tag: "1.1.0"
-  pullPolicy: IfNotPresent
+  digest: "" # Required: set the immutable digest returned by your image registry.
+  pullPolicy: Always
 
 service:
   type: ClusterIP
@@ -29,7 +30,7 @@ app:
   shareBaseUrl: https://vulntracker.example.com
   corsAllowedOrigins: https://vulntracker.example.com
   databaseUrl: sqlite:////data/vulntracker.db
-  notifyServiceUrl: http://vulntracker-notify.default.svc.cluster.local:3001
+  notifyServiceUrl: http://vulntracker-notify.vulntracker.svc.cluster.local:3001
 
 persistence:
   enabled: true
@@ -61,4 +62,4 @@ containerSecurityContext:
 networkPolicy:
   enabled: true
   ingressNamespace: ingress-nginx
-  notifyNamespace: default
+  notifyNamespace: vulntracker

@@ -73,8 +73,8 @@ jobs:
           version: v3.17.3
       - name: Validate Helm chart
         run: |
-          helm lint helm
-          helm template vulntracker helm
+          helm lint helm -f helm/ci-values.yaml
+          helm template vulntracker helm -f helm/ci-values.yaml
       - name: Run SAST, SCA, container and IaC scans
         run: ./scripts/run-security-scans.sh
       - name: Upload raw scanner reports
